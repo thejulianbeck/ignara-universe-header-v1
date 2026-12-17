@@ -3,76 +3,122 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Ignara Universe · Card + Sweep lab</title>
-<meta name="robots" content="noindex">
-<meta name="theme-color" content="#0f1b14">
+<meta name="theme-color" content="#ffffff">
+<title>Ignara · Header Card + Sweep (Light Mode)</title>
 <link rel="icon" href="data:,">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600&display=swap">
-<link rel="stylesheet" href="../glass-lab-preset.css?v=20261217-1536">
-<link rel="stylesheet" href="lab.css?v=20261217-1536">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=Inter+Tight:wght@300;400;500;600&display=swap">
+<link rel="stylesheet" href="../glass-lab-preset.css?v=20261217-1643">
+<link rel="stylesheet" href="lab.css?v=20261217-1643">
 </head>
 <body>
-<header class="top">
-  <span class="wmk" role="img" aria-label="IGNARA"></span>
-  <span class="tag">Card + Sweep · laboratorio</span>
+
+<header class="site-header" id="siteHeader" data-scrolled="false">
+  <div class="hdr-bg" id="hdrBg" aria-hidden="true">
+    <canvas class="hdr-gl" id="hdrGl"></canvas>
+    <div class="glass hdr-glass">
+      <span class="glass__noise"></span>
+      <span class="glass__specular"></span>
+    </div>
+  </div>
+  <div class="hdr-inner">
+    <a class="brand" href="#top" aria-label="Ignara — inicio">
+      <span class="wmk" aria-hidden="true"></span>
+    </a>
+    <button type="button" class="menu-btn" id="menuBtn" aria-label="Menú" aria-expanded="false">
+      <span></span><span></span>
+    </button>
+  </div>
 </header>
 
+<nav class="drawer" id="drawer" hidden aria-label="Navegación de prueba">
+  <a href="#top">Inicio editorial</a>
+  <a href="#lectura">Texto en scroll</a>
+  <a href="#sweep">Sweep · Liquid Glass</a>
+</nav>
+
 <main id="page">
-  <section class="sec" id="card">
-    <p class="kicker">1 · Card</p>
-    <h1>El borde dobla lo que pasa por detrás</h1>
-    <p class="lede">Las filas de color pasan solas por detrás del vidrio: al llegar al borde, el color se estira hacia el centro.</p>
-
-    <div class="stage" id="stage">
-      <canvas class="scene" id="scene" aria-hidden="true"></canvas>
-      <div class="card glass" id="cardEl" role="group" aria-label="Tarjeta de ejemplo">
-        <span class="glass__noise" aria-hidden="true"></span>
-        <span class="glass__specular" aria-hidden="true"></span>
-        <div class="card__in">
-          <p class="card__t">Ignara <span aria-hidden="true">✦</span></p>
-          <p class="card__big">Libro I</p>
-          <p class="card__s">Cinco amigos, un carro, un rumor: un Libro que cura.</p>
-        </div>
-      </div>
+  <section class="sec hero" id="top">
+    <p class="kicker">1 · HEADER FIJO RECTANGULAR (55 PX) · MATERIAL CARD</p>
+    <h1>El texto se dobla al pasar detrás del vidrio</h1>
+    <p class="lede">Haz scroll despacio: el header fijo arriba combina el frosted glass de Ignara con el doblez de borde de la Card, sincronizado con el texto real que entra por debajo.</p>
+    <div class="bar" role="group" aria-label="Controles del header">
+      <label class="tog"><input type="checkbox" id="bendOn" checked> Doblez en el borde</label>
+      <label class="tog"><input type="checkbox" id="alwaysOn"> Vidrio siempre visible</label>
+      <label class="rng">Fuerza <input type="range" id="power" min="0" max="1.6" step="0.05" value="1"></label>
+      <a class="jump" href="#sweep">Ir al Sweep ↓</a>
     </div>
-
-    <div class="ctrls" role="group" aria-label="Ajustes de la tarjeta">
-      <label><input type="checkbox" id="bendOn" checked> Doblez en el borde</label>
-      <label><input type="checkbox" id="moveOn" checked> Filas en movimiento</label>
-      <label class="rng">Fuerza <input type="range" id="power" min="0" max="2" step="0.05" value="1"></label>
-    </div>
-    <p class="note" id="bendNote">El fondo y el doblez se dibujan en la GPU en el mismo cuadro; el vidrio esmerilado es el material Lock.</p>
+    <p class="note" id="bendNote">El texto editorial se rasteriza una sola vez al cargar o cambiar de tamaño y la GPU lo desplaza con tu scroll a 60 fps.</p>
   </section>
 
-  <section class="sec sweep" id="sweep">
-    <p class="kicker">2 · Sweep</p>
+  <article class="sec prose" id="lectura">
+    <div class="chips" aria-hidden="true">
+      <span class="chip c1">Libro I</span>
+      <span class="chip c2">Carretera</span>
+      <span class="chip c3">Guantera</span>
+      <span class="chip c4">Fuego</span>
+      <span class="chip c5">Edición 2026</span>
+    </div>
+
+    <h2>Capítulo I · La guantera cerrada</h2>
+    <p>Cinco amigos, un carro prestado y un rumor que nadie se atreve a repetir en voz alta: en algún pueblo de la sierra existe un libro que cura lo que los médicos ya no nombran. Salieron antes del amanecer, cuando el asfalto todavía guardaba el frío de la madrugada y las luces amarillas del tablero parecían el único lugar tibio del mundo.</p>
+    <p>Durante los primeros cien kilómetros nadie habló del motivo real del viaje. Pusieron música vieja, abrieron las ventanas para dejar entrar el olor a eucalipto húmedo y fingieron que aquello era una escapada cualquiera de fin de semana. Pero en cada curva cerrada todos miraban de reojo la guantera.</p>
+
+    <blockquote class="pull">«No hace falta creer en un milagro para manejar seis horas hacia él; basta con no tener otro camino abierto.»</blockquote>
+
+    <h2>Capítulo II · Señales en el vidrio</h2>
+    <p>Al subir el páramo la neblina se pegó al parabrisas como un vidrio esmerilado. Las letras de los letreros verdes aparecían deformadas un instante antes de volverse legibles, dobladas por el agua acumulada en el borde inferior del cristal. Mateo redujo la marcha y encendió las luces altas, aunque solo sirvieron para volver blanca la pared de niebla.</p>
+    <p>Sofía repasó el mapa doblado sobre sus rodillas. Había tres tachones hechos con bolígrafo azul y una nota al margen escrita con prisa: «Pasando el puente de piedra, pregunta por la imprenta que ya no imprime». Nadie recordaba quién le había entregado aquel papel ni en qué momento había terminado entre sus cosas.</p>
+
+    <div class="callout">
+      <p class="callout__k">NOTA DE PRUEBA · SCROLL</p>
+      <p>Observa cómo los títulos grandes, los párrafos y las etiquetas de color entran por el borde inferior del header de 55 px: el bisel refracta el contenido justo antes de fundirse con el vidrio esmerilado.</p>
+    </div>
+
+    <h2>Capítulo III · El rumor del fuego</h2>
+    <p>Cuando bajaron hacia el valle el aire cambió de golpe. En la plaza había mesas de madera pintadas de blanco, olor a pan recién salido del horno y un silencio atento, como si el pueblo entero llevara días esperando a alguien que nunca terminaba de llegar. Aparcaron junto a la iglesia y caminaron despacio por la acera estrecha.</p>
+    <p>En la vitrina de la esquina no había libros nuevos, solo cuadernos cosidos a mano con portadas de cartón crudo y sellos de tinta verde. Detrás del mostrador, una mujer mayor levantó la vista sin sorpresa. Antes de que nadie pudiera preguntar, empujó un sobre cerrado sobre la madera y dijo: «Llegaron a tiempo».</p>
+  </article>
+
+  <section class="sec sweep-sec" id="sweep">
+    <p class="kicker">2 · SWEEP · LIQUID GLASS (LIGHT MODE)</p>
     <h2>Una onda de color que cambia la página</h2>
+    <p class="lede">Botón de vidrio tintado con burbuja separable, físicas de resorte al tocar o arrastrar, brillo bajo el dedo, entrada letra por letra y onda Distortion Waves desde el centro.</p>
+
     <div class="pay" id="pay">
-      <div class="grid" aria-hidden="true"></div>
+      <div class="grid" id="payGrid" aria-hidden="true"></div>
       <p class="amount" id="amount">$48.00</p>
-      <button class="abtn" id="payBtn" type="button" data-state="idle">
-        <span class="abtn__body" aria-hidden="true"></span>
-        <span class="abtn__label" id="btnLabel">Pay now</span>
+      <button type="button" class="abtn" id="payBtn" data-state="idle">
+        <canvas class="abtn__gl" id="btnGl" aria-hidden="true"></canvas>
+        <span class="abtn__mask" id="btnMask" aria-hidden="true">
+          <span class="abtn__sizer" id="btnSizer">Pay now</span>
+          <span class="abtn__label" id="btnLabel">Pay now</span>
+        </span>
         <span class="abtn__gap" aria-hidden="true"></span>
-        <span class="abtn__drop" aria-hidden="true">
-          <svg class="ic ic-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
-          <svg class="ic ic-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-6.22-8.56"/></svg>
+        <span class="abtn__drop" id="btnDrop" aria-hidden="true">
+          <svg class="ic ic-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
+          <svg class="ic ic-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-6.22-8.56"/></svg>
           <svg class="ic ic-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12.75l6 6 9-13.5"/></svg>
         </span>
-        <span class="sr" id="btnStatus" role="status"></span>
+        <span class="sr">Pay now</span>
+        <span class="sr" role="status" id="btnStatus"></span>
       </button>
       <p class="sub" id="sub">Two tickets, Friday at 20:00</p>
     </div>
-    <p class="note">Botón de prueba, como en el demo de bilalgursen. Todavía no tiene función asignada.</p>
+    <p class="note">Prueba mantener presionado el botón, arrastrar un poco el dedo y soltar: la burbuja se funde con el cuerpo en vidrio líquido, se ilumina donde tocas y al completarse se hincha en verde.</p>
+  </section>
+
+  <section class="sec tail-pad" aria-hidden="true">
+    <p class="kicker">IGNARA UNIVERSE · FIN DE PRUEBA</p>
+    <p class="lede">Espacio extra al final para que puedas hacer scroll completo incluso después de la sección del Sweep y ver cualquier bloque pasar detrás del header.</p>
   </section>
 </main>
 
 <footer class="foot">
-  <p>Laboratorio interno de Ignara Universe. El vidrio es nuestro material Lock (frosted glass).</p>
-  <p>Efectos replicados de <a href="https://github.com/bilalgursen/liquid-glass">Liquid Glass</a> © 2026 Bilal Abdullah Gürşen y de Distortion Waves © 2026 Jakub Antalik, licencia MIT (<a href="LICENSE-liquid-glass-MIT.txt">licencia</a>). Réplica ligera, sin sus librerías.</p>
+  <p>Efectos replicados de <a href="https://github.com/bilalgursen/liquid-glass">Liquid Glass</a> © 2026 Bilal Abdullah Gürşen y de Distortion Waves © 2026 Jakub Antalik, licencia MIT (<a href="LICENSE-liquid-glass-MIT.txt">licencia</a>). Réplica ligera en vanilla JS + WebGL1, sin React ni librerías.</p>
 </footer>
-<script src="lab.js?v=20261217-1536"></script>
+
+<script src="lab.js?v=20261217-1643"></script>
 </body>
 </html>
