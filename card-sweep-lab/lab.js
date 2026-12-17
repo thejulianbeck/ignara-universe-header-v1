@@ -1,267 +1,252 @@
-/* Ignara · Card + Sweep lab. Vanilla JS. Effects inspired by Liquid Glass (bilalgursen, MIT). */
+/* Ignara · Card + Sweep lab — vanilla JS + two tiny WebGL1 shaders.
+   Card: Liquid Glass's radial rim bend (glass-card.tsx / engine.ts), MIT © 2026 Bilal Abdullah Gürşen.
+   Sweep: the centre wave of Distortion Waves (glass-wave-model.ts), MIT © 2026 Jakub Antalik, as Sweep runs it. */
 (function () {
   'use strict';
   var RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var ua = navigator.userAgent;
-  var isIOS = /iP(hone|ad|od)/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  var isSafari = /^((?!chrome|android|crios|fxios|edg).)*safari/i.test(ua);
-  // Safari (macOS and every iOS browser, all WebKit) ignores SVG filters inside filter/backdrop-filter on HTML.
-  var svgFilterOK = !(isIOS || isSafari);
+  var DPR = Math.min(devicePixelRatio || 1, 2);
+  function sh(gl, type, src) { var s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw gl.getShaderInfoLog(s); return s; }
+  function prog(gl, fs) {
+    var p = gl.createProgram();
+    gl.attachShader(p, sh(gl, gl.VERTEX_SHADER, 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}'));
+    gl.attachShader(p, sh(gl, gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p); gl.useProgram(p);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    var l = gl.getAttribLocation(p, 'a'); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 2, gl.FLOAT, false, 0, 0);
+    var U = {}; return function (n) { return U[n] || (U[n] = gl.getUniformLocation(p, n)); };
+  }
 
-  /* ---------- rows of colour, like the /docs/card demo ---------- */
-  var COLORS = ['#0a84ff', '#ff6b3d', '#30d158', '#ff375f', '#ffd60a', '#bf5af2'];
-  var rowsBox = document.getElementById('rows');
-  [].forEach.call(rowsBox.querySelectorAll('.row'), function (row, r) {
-    var html = '';
-    for (var half = 0; half < 2; half++) {
-      html += '<div style="display:flex">';
-      for (var i = 0; i < 14; i++) html += '<span class="pill" style="background:' + COLORS[(i + r * 3) % 6] + '"></span>';
-      html += '</div>';
-    }
-    row.innerHTML = html;
-    row.style.setProperty('--d', row.dataset.dur + 's');
-  });
-
-  /* ---------- CARD: rim bend ---------- */
-  var card = document.getElementById('cardEl');
+  /* ================= CARD ================= */
+  var stage = document.getElementById('stage'), scene = document.getElementById('scene'), card = document.getElementById('cardEl');
   var bendOn = document.getElementById('bendOn'), moveOn = document.getElementById('moveOn'), power = document.getElementById('power');
-  var note = document.getElementById('bendNote');
-  var bend = document.createElement('div'); bend.className = 'bend'; bend.setAttribute('aria-hidden', 'true');
-  var copy = rowsBox.cloneNode(true); copy.className = 'rows bend__c'; copy.removeAttribute('id');
-  bend.appendChild(copy); card.insertBefore(bend, card.firstChild);
-
-  // Clone keeps the same animation clock as the original rows.
-  function syncAnims() {
-    var a = rowsBox.getAnimations({ subtree: true }), b = copy.getAnimations({ subtree: true });
-    for (var i = 0; i < Math.min(a.length, b.length); i++) b[i].currentTime = a[i].currentTime;
+  // Rows as in /docs/card: pills 96×48, 12 px apart, two rows 12 px apart, 40 s and 48 s (reversed), fading in 10% at each side.
+  var CARD_FS = [
+    'precision mediump float;',
+    'uniform vec2 R;uniform float D,T1,T2,K;uniform vec4 C;uniform vec2 B;uniform float CR;',
+    'vec3 col(float i){i=mod(i,6.);return i<.5?vec3(.039,.518,1.):i<1.5?vec3(1.,.42,.239):i<2.5?vec3(.188,.82,.345):i<3.5?vec3(1.,.216,.373):i<4.5?vec3(1.,.839,.039):vec3(.749,.353,.949);}',
+    'float rr(vec2 p,vec2 h,float r){vec2 q=abs(p)-h+r;return length(max(q,0.))+min(max(q.x,q.y),0.)-r;}',
+    'vec3 bg(vec2 p){float d=length((p-vec2(.7*R.x,0.))/vec2(1.2*R.x,.9*R.y));return mix(mix(vec3(.169,.353,.235),vec3(.09,.2,.137),smoothstep(0.,.6,d)),vec3(.059,.133,.094),smoothstep(.6,1.,d));}',
+    'vec4 row(vec2 p,float y,float x0,float sh){float u=p.x-x0;float i=floor(u/108.);vec2 q=vec2(mod(u,108.)-48.,p.y-y);float d=rr(q,vec2(48.,24.),24.);return vec4(col(i+sh),clamp(.5-d,0.,1.));}',
+    'vec3 sceneAt(vec2 p){vec3 c=bg(p);float f=smoothstep(0.,.1*R.x,p.x)*smoothstep(R.x,.9*R.x,p.x);',
+    ' vec4 a=row(p,R.y*.5-30.,T1,0.);vec4 b=row(p,R.y*.5+30.,T2,3.);c=mix(c,a.rgb,a.a*f);c=mix(c,b.rgb,b.a*f);return c;}',
+    'void main(){vec2 p=vec2(gl_FragCoord.x,R.y*D-gl_FragCoord.y)/D;',
+    ' vec2 cc=C.xy+C.zw*.5,q=p-cc,h=C.zw*.5;float d=rr(q,h,CR);',
+    ' if(d<0.&&K>0.){float half_=min(h.x,h.y);float k=pow(clamp(1.-abs(d)/(.7*half_),0.,1.),12.)*smoothstep(1.5,-.5,d);',
+    '  p+= -q/max(length(q),1e-4)*k*B*K;}',
+    ' gl_FragColor=vec4(sceneAt(p),1.);}'
+  ].join('\n');
+  var cgl = scene.getContext('webgl', { antialias: false, alpha: false, preserveDrawingBuffer: false });
+  var cu = cgl && prog(cgl, CARD_FS);
+  var box = null, t0 = performance.now(), frozenAt = 0, visible = true;
+  function measure() {
+    var s = stage.getBoundingClientRect(), c = card.getBoundingClientRect();
+    box = { w: s.width, h: s.height, cx: c.left - s.left, cy: c.top - s.top, cw: c.width, ch: c.height,
+      r: parseFloat(getComputedStyle(card).borderTopLeftRadius) || 20 };
+    scene.width = Math.round(box.w * DPR); scene.height = Math.round(box.h * DPR);
+    if (cgl) cgl.viewport(0, 0, scene.width, scene.height);
   }
-  function layout() {
-    var st = document.getElementById('stage'), H = Math.min(innerHeight * .62, 440);
-    st.style.paddingTop = '0px';
-    var top0 = st.getBoundingClientRect().top + scrollY;
-    var pad = Math.max(0, innerHeight / 2 - 88 - top0);
-    st.style.paddingTop = pad + 'px';
-    rowsBox.style.top = (pad + 88 - H / 2) + 'px';
-    rowsBox.style.height = H + 'px';
+  function drawCard(now) {
+    if (!cgl || !box) return;
+    var t = moveOn.checked && !RM ? (now - t0) / 1000 : frozenAt;
+    if (moveOn.checked && !RM) frozenAt = t;
+    var x1 = -((t / 40) % 1) * 1296, x2 = -(1 - (t / 48) % 1) * 1296;
+    cgl.uniform2f(cu('R'), box.w, box.h); cgl.uniform1f(cu('D'), DPR);
+    cgl.uniform1f(cu('T1'), x1); cgl.uniform1f(cu('T2'), x2);
+    cgl.uniform4f(cu('C'), box.cx, box.cy, box.cw, box.ch); cgl.uniform1f(cu('CR'), box.r);
+    // Original: the rim pulls toward the centre by 0.065 of the viewport per axis (refraction 1).
+    cgl.uniform2f(cu('B'), 0.065 * innerWidth, 0.065 * innerHeight);
+    cgl.uniform1f(cu('K'), bendOn.checked ? +power.value : 0);
+    cgl.drawArrays(cgl.TRIANGLES, 0, 3);
   }
-  function place() {
-    var s = rowsBox.getBoundingClientRect(), c = card.getBoundingClientRect();
-    copy.style.width = s.width + 'px'; copy.style.height = s.height + 'px';
-    copy.style.transform = 'translate(' + (s.left - c.left) + 'px,' + (s.top - c.top) + 'px)';
-    syncAnims();
-  }
-
-  // Displacement map: the original card's radial bend.
-  // k = (1 - |d| / (0.7 * half)) ^ 12 near the rim; each point looks toward the centre by k * 0.065 * viewport.
-  function sdfRR(px, py, hw, hh, r) {
-    var qx = Math.abs(px) - (hw - r), qy = Math.abs(py) - (hh - r);
-    return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r;
-  }
-  function buildMap() {
-    var c = card.getBoundingClientRect(), w = Math.round(c.width), h = Math.round(c.height);
-    if (!w || !h) return;
-    var rad = parseFloat(getComputedStyle(card).borderTopLeftRadius) || 20;
-    var cv = document.createElement('canvas'); cv.width = w; cv.height = h;
-    var ctx = cv.getContext('2d'), img = ctx.createImageData(w, h), p = img.data;
-    var half = Math.min(w, h) / 2, depth = 0.7 * half;
-    var maxX = 0.065 * innerWidth * (+power.value), maxY = 0.065 * innerHeight * (+power.value);
-    var S = Math.max(maxX, maxY) * 2 || 1;          // feDisplacementMap scale
-    for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) {
-      var px = x + .5 - w / 2, py = y + .5 - h / 2;
-      var d = sdfRR(px, py, w / 2, h / 2, rad);
-      var ratio = Math.max(0, Math.min(1, 1 - Math.abs(d) / depth));
-      var k = d > 0 ? 0 : Math.pow(ratio, 12);
-      var len = Math.hypot(px, py) || 1;
-      var dx = -px / len * k * maxX, dy = -py / len * k * maxY;   // sample offset (toward centre)
-      // displacement map moves output by scale*(ch-0.5); sampling from +offset means negative channel shift
-      var i = (y * w + x) * 4;
-      p[i] = Math.round(255 * (0.5 - dx / S)); p[i + 1] = Math.round(255 * (0.5 - dy / S)); p[i + 2] = 128; p[i + 3] = 255;
-    }
-    ctx.putImageData(img, 0, 0);
-    var f = document.getElementById('bendF');
-    f.setAttribute('x', 0); f.setAttribute('y', 0); f.setAttribute('width', w); f.setAttribute('height', h);
-    var im = document.getElementById('bendMap');
-    im.setAttribute('href', cv.toDataURL()); im.setAttribute('width', w); im.setAttribute('height', h);
-    f.querySelector('feDisplacementMap').setAttribute('scale', S);
-    // Rim band mask: only the outer ~22% shows the bent copy, fading inward.
-    bend.style.setProperty('--rim', 'radial-gradient(ellipse ' + (w / 2) + 'px ' + (h / 2) + 'px at 50% 50%,transparent 0 70%,#000 90%)');
+  function cardLoop(now) { if (visible) drawCard(now); requestAnimationFrame(cardLoop); }
+  if (cgl) {
+    measure(); addEventListener('resize', measure);
+    if ('IntersectionObserver' in window) new IntersectionObserver(function (e) { visible = e[0].isIntersecting; }).observe(stage);
+    requestAnimationFrame(cardLoop);
+  } else {
+    document.getElementById('bendNote').textContent = 'Este navegador no tiene WebGL: se ve solo el vidrio esmerilado.';
   }
 
-  // Fallback for Safari/iOS (SVG filters are not applied to HTML there): a small canvas redraws
-  // the rows behind the card and applies the same radial bend, only in the rim band.
-  var cv = null, cx2 = null, off = null, offx = null, disp = null, raf = 0, running = false;
-  function buildStrips() {
-    if (svgFilterOK || cv) return;
-    cv = document.createElement('canvas'); cv.className = 'bendcv'; cv.setAttribute('aria-hidden', 'true');
-    card.insertBefore(cv, card.firstChild); cx2 = cv.getContext('2d');
-    off = document.createElement('canvas'); offx = off.getContext('2d', { willReadFrequently: true });
-    buildDisp(); startLoop();
+  /* ================= SWEEP ================= */
+  var btn = document.getElementById('payBtn'), label = document.getElementById('btnLabel'), status = document.getElementById('btnStatus');
+  var amount = document.getElementById('amount'), sub = document.getElementById('sub'), pay = document.getElementById('pay'), page = document.getElementById('page');
+  var busy = false;
+  function setState(st, text, said) {
+    btn.dataset.state = st; btn.setAttribute('aria-busy', st === 'pending');
+    var n = label.cloneNode(false); n.textContent = text; label.replaceWith(n); label = n;
+    status.textContent = said || '';
   }
-  var rimMask = null;
-  function buildDisp() {
-    var c = card.getBoundingClientRect(), w = Math.round(c.width), h = Math.round(c.height), d = Math.min(devicePixelRatio || 1, 2);
-    cv.width = w * d; cv.height = h * d; cv.style.width = w + 'px'; cv.style.height = h + 'px';
-    var pad = 80; off.width = (w + pad * 2) * d; off.height = (h + pad * 2) * d;
-    var rad = parseFloat(getComputedStyle(card).borderTopLeftRadius) || 20;
-    var half = Math.min(w, h) / 2, depth = 0.7 * half, pw = +power.value;
-    var maxX = 0.065 * innerWidth * pw, maxY = 0.065 * innerHeight * pw;
-    disp = new Float32Array(w * h * 3);
-    for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) {
-      var px = x + .5 - w / 2, py = y + .5 - h / 2, dd = sdfRR(px, py, w / 2, h / 2, rad);
-      var ratio = Math.max(0, Math.min(1, 1 - Math.abs(dd) / depth));
-      var k = dd > 0 ? 0 : Math.pow(ratio, 12), len = Math.hypot(px, py) || 1;
-      var i = (y * w + x) * 3;
-      disp[i] = -px / len * k * maxX; disp[i + 1] = -py / len * k * maxY;
-      // rim band: fade in from 70% to 90% of the way to the edge (ellipse)
-      var e = Math.hypot(px / (w / 2), py / (h / 2));
-      disp[i + 2] = Math.max(0, Math.min(1, (e - 0.7) / 0.2));
-    }
-    cv._w = w; cv._h = h; cv._d = d; cv._pad = pad;
-  }
-  function drawScene() {
-    var d = cv._d, pad = cv._pad, c = card.getBoundingClientRect(), rb = rowsBox.getBoundingClientRect();
-    offx.setTransform(d, 0, 0, d, 0, 0);
-    offx.clearRect(0, 0, off.width, off.height);
-    // rows background gradient (approx.)
-    var ox = rb.left - c.left + pad, oy = rb.top - c.top + pad;
-    var g = offx.createRadialGradient(ox + rb.width * .7, oy, 10, ox + rb.width * .7, oy, rb.width * 1.1);
-    g.addColorStop(0, '#2b5a3c'); g.addColorStop(.6, '#173323'); g.addColorStop(1, '#0f2218');
-    offx.fillStyle = g; offx.fillRect(ox, oy, rb.width, rb.height);
-    [].forEach.call(rowsBox.querySelectorAll('.row'), function (row) {
-      var pills = row.querySelectorAll('.pill');
-      [].forEach.call(pills, function (p) {
-        var r = p.getBoundingClientRect();
-        var x = r.left - c.left + pad, y = r.top - c.top + pad;
-        if (x > cv._w + pad || x + r.width < -pad || y > cv._h + pad || y + r.height < -pad) return;
-        var rr = r.height / 2; offx.fillStyle = getComputedStyle(p).backgroundColor; window.__pill = (window.__pill || 0) + 1; window.__pd = [x, y, r.width, offx.fillStyle]; offx.beginPath();
-        offx.moveTo(x + rr, y); offx.arcTo(x + r.width, y, x + r.width, y + r.height, rr); offx.arcTo(x + r.width, y + r.height, x, y + r.height, rr);
-        offx.arcTo(x, y + r.height, x, y, rr); offx.arcTo(x, y, x + r.width, y, rr); offx.closePath(); offx.fill();
-      });
-    });
-  }
-  function render() {
-    if (!cv || !bendOn.checked) { if (cv) cx2.clearRect(0, 0, cv.width, cv.height); return; }
-    drawScene();
-    var w = cv._w, h = cv._h, d = cv._d, pad = cv._pad;
-    var src = offx.getImageData(0, 0, off.width, off.height), S = src.data, ow = off.width, oh = off.height;
-    var out = cx2.createImageData(w * d, h * d), O = out.data;
-    for (var Y = 0; Y < h * d; Y++) for (var X = 0; X < w * d; X++) {
-      var x = X / d | 0, y = Y / d | 0, i = (y * w + x) * 3, a = disp[i + 2];
-      if (a <= 0) continue;
-      var sx = Math.round((X / d + pad + disp[i]) * d), sy = Math.round((Y / d + pad + disp[i + 1]) * d);
-      if (sx < 0 || sy < 0 || sx >= ow || sy >= oh) continue;
-      var si = (sy * ow + sx) * 4, oi = (Y * w * d + X) * 4;
-      O[oi] = S[si]; O[oi + 1] = S[si + 1]; O[oi + 2] = S[si + 2]; O[oi + 3] = Math.round(255 * a);
-    }
-    cx2.putImageData(out, 0, 0);
-  }
-  function startLoop() {
-    if (running) return; running = true;
-    (function loop() { render(); raf = requestAnimationFrame(loop); })();
-  }
-  function placeStrips() {}
-
-  function applyMode() {
-    var on = bendOn.checked;
-    bend.style.display = on && svgFilterOK ? '' : 'none';
-    if (cv) cv.style.display = on ? '' : 'none';
-    rowsBox.classList.toggle('paused', !moveOn.checked || RM);
-    copy.classList.toggle('paused', !moveOn.checked || RM);
-    
-    note.textContent = svgFilterOK
-      ? 'Modo fiel: filtro SVG con el mismo mapa de desplazamiento radial del original (Chromium).'
-      : 'Modo Safari/iOS: los filtros SVG no se aplican a elementos HTML en WebKit, así que el borde usa franjas estiradas hacia el centro (aproximación).';
-    place(); placeStrips();
-  }
-  bend.classList.toggle('filtered', svgFilterOK);
-  function rebuild() { layout(); buildMap(); buildStrips(); if (cv) buildDisp(); applyMode(); }
-  bendOn.onchange = applyMode; moveOn.onchange = applyMode; power.oninput = rebuild;
-  addEventListener('resize', rebuild); addEventListener('load', rebuild);
-  rebuild();
-  // keep clones aligned while the page scrolls (sticky card? card is in flow: rows scroll with it)
-  addEventListener('scroll', function () { place(); placeStrips(); }, { passive: true });
-  setInterval(function () { syncAnims(); placeStrips(); }, 2000);
-
-  /* ---------- SWEEP ---------- */
-  var btn = document.getElementById('payBtn'), label = document.getElementById('btnLabel');
-  var amount = document.getElementById('amount'), sub = document.getElementById('sub'), pay = document.getElementById('pay');
-  var fx = document.getElementById('fx'), ctx = fx.getContext('2d');
-  var GREEN = ['#009646', '#35ba00', '#8ceb5a', '#c4ff78'];
-  var busy = false, paid = false, dpr = Math.min(devicePixelRatio || 1, 2);
-  function sizeFx() { fx.width = innerWidth * dpr; fx.height = innerHeight * dpr; }
-  sizeFx(); addEventListener('resize', sizeFx);
-
-  function setState(st, text) { btn.dataset.state = st; label.textContent = text; }
-  function showOrder() {
-    paid = false; amount.textContent = '$48.00'; setState('idle', 'Pay now');
-    sub.textContent = 'Two tickets, Friday at 20:00';
-  }
+  function showOrder() { amount.textContent = '$48.00'; sub.textContent = 'Two tickets, Friday at 20:00'; setState('idle', 'Pay now'); }
   function showPaid() {
-    paid = true; amount.textContent = 'Paid';
+    amount.textContent = 'Paid';
     sub.innerHTML = '<button type="button" id="back">Back to the order</button>';
     document.getElementById('back').onclick = showOrder;
   }
 
-  // Ring: gather 250 ms (page drawn slightly toward the button), then a ring opens from the button.
-  // Original centre wave: anticipation 0.25 s, travel 3.43 s; the front has left the screen well before the end.
-  function runSweep(done) {
-    var r = btn.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-    var reach = Math.max(Math.hypot(cx, cy), Math.hypot(innerWidth - cx, cy), Math.hypot(cx, innerHeight - cy), Math.hypot(innerWidth - cx, innerHeight - cy));
-    var GATHER = 250, TRAVEL = 2100, t0 = performance.now(), swapped = false;
-    fx.classList.add('on');
-    var root = document.documentElement;
-    function frame(now) {
-      var t = now - t0;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, innerWidth, innerHeight);
-      if (t < GATHER) {
-        var g = t / GATHER; root.style.transformOrigin = cx + 'px ' + (cy + scrollY) + 'px';
-        root.style.transform = 'scale(' + (1 - 0.018 * Math.sin(g * Math.PI / 2)) + ')';
-      } else {
-        var k = Math.min(1, (t - GATHER) / TRAVEL), e = 1 - Math.pow(1 - k, 2.2);
-        root.style.transform = 'scale(' + (1 - 0.018 * (1 - Math.min(1, k * 4))) + ')';
-        var R = e * (reach + 160), wake = Math.min(260, 60 + R * 0.45);
-        // new page behind the ring: clip the old view? We swap content once the ring passes the middle.
-        if (!swapped && R > 40) { swapped = true; done(); }
-        var grad = ctx.createRadialGradient(cx, cy, Math.max(0, R - wake), cx, cy, R + 6);
-        grad.addColorStop(0, GREEN[0] + '00');
-        grad.addColorStop(0.45, GREEN[0] + 'aa');
-        grad.addColorStop(0.78, GREEN[1] + 'dd');
-        grad.addColorStop(0.93, GREEN[2] + 'ee');
-        grad.addColorStop(1, GREEN[3] + '00');
-        ctx.globalCompositeOperation = 'lighter';
-        ctx.fillStyle = grad; ctx.beginPath(); ctx.arc(cx, cy, R + 6, 0, Math.PI * 2);
-        ctx.arc(cx, cy, Math.max(0, R - wake), 0, Math.PI * 2, true); ctx.fill();
-        // pale line at the front
-        ctx.strokeStyle = 'rgba(236,255,214,' + (0.9 * (1 - k * 0.6)) + ')'; ctx.lineWidth = 1.5;
-        ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.stroke();
-        // specks in the wake
-        ctx.fillStyle = 'rgba(220,255,180,.8)';
-        for (var i = 0; i < 40; i++) {
-          var a = i * 2.39996 + k * 2, rr = R - 8 - ((i * 37) % 100) / 100 * wake * 0.8;
-          if (rr > 0) { ctx.globalAlpha = 0.7 * (1 - k); ctx.beginPath(); ctx.arc(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr, 1.4, 0, Math.PI * 2); ctx.fill(); }
-        }
-        ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
-        if (k >= 1) {
-          if (!swapped) done();
-          fx.classList.remove('on'); root.style.transform = ''; busy = false; return;
-        }
-      }
-      requestAnimationFrame(frame);
+  // The wave's numbers: Distortion Waves' centre type (glass-wave-model.ts defaultStyle('center')), as Sweep sets it.
+  var W = { anticipation: .25, travel: 3.43, linger: -.35, rimFade: 2.51, hairlineLinger: .96, hairlineFade: 3, particleLife: 3.93,
+    inhale: 33.6, swell: 13.2, lead: 78, tail: 180, strength: .6, rimStrength: .6, rimWidth: 14, rimSoftness: 205.8,
+    hairlineWidth: 1.5, hairlineOpacity: .9, hairlineWhite: .95, rimPulse: .6, blur: 10.8, blurAhead: 54, blurBehind: 144,
+    particleCount: 89, particleSize: 1.8, particleReach: 90 };
+  W.duration = W.anticipation + Math.max(W.travel * .6, W.linger + W.rimFade, W.linger + W.hairlineLinger + W.hairlineFade, W.particleLife);
+  function bez(x1, y1, x2, y2) {
+    function b(s, a, c) { var r = 1 - s; return 3 * r * r * s * a + 3 * r * s * s * c + s * s * s; }
+    return function (x) { if (x <= 0) return 0; if (x >= 1) return 1; var lo = 0, hi = 1; for (var i = 0; i < 24; i++) { var s = (lo + hi) / 2; if (b(s, x1, x2) < x) lo = s; else hi = s; } return b((lo + hi) / 2, y1, y2); };
+  }
+  var EASE = bez(.22, 1, .36, 1), RIM_EASE = bez(.42, 0, .58, 1);
+  function smooth(a, b, x) { var t = Math.min(Math.max((x - a) / (b - a), 0), 1); return t * t * (3 - 2 * t); }
+  // GREEN of the demo (deep, vivid, light, pale) → Sweep's paletteOf → OKLab.
+  var G = ['#009646', '#35ba00', '#8ceb5a', '#c4ff78'].map(function (h) { var v = parseInt(h.slice(1), 16); return [v >> 16 & 255, v >> 8 & 255, v & 255]; });
+  function bl(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
+  function lab(c) {
+    var f = function (v) { v /= 255; return v <= .04045 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); };
+    var r = f(c[0]), g = f(c[1]), b = f(c[2]);
+    var l = Math.cbrt(.4122214708 * r + .5363325363 * g + .0514459929 * b), m = Math.cbrt(.2119034982 * r + .6806995451 * g + .1073969566 * b), s = Math.cbrt(.0883024619 * r + .2817188376 * g + .6299787005 * b);
+    return [.2104542553 * l + .793617785 * m - .0040720468 * s, 1.9779984951 * l - 2.428592205 * m + .4505937099 * s, .0259040371 * l + .7827717662 * m - .808675766 * s];
+  }
+  var PAL = [G[1], G[2], G[0], G[3], G[1], bl(G[2], G[3], .5), bl(G[1], G[0], .5)].map(lab), AHEAD = lab(G[3]), BEHIND = lab(G[0]);
+
+  var WAVE_FS = [
+    'precision highp float;',
+    'uniform vec2 S;uniform float D,K,RAD,GLOW,RIM,CLR,HCLR,TIME,HW,FLY,SPK;uniform vec2 O;uniform vec4 HB;',
+    'uniform vec3 P0,P1,P2,P3,P4,P5,P6,AH,BH;',
+    'const float PI=3.14159265;',
+    'vec3 pal(float u){float x=fract(u)*7.;float m=fract(x);m=m*m*(3.-2.*m);int i=int(floor(x));',
+    ' vec3 a=i==0?P0:i==1?P1:i==2?P2:i==3?P3:i==4?P4:i==5?P5:P6;vec3 b=i==0?P1:i==1?P2:i==2?P3:i==3?P4:i==4?P5:i==5?P6:P0;return mix(a,b,m);}',
+    'vec3 rgb(vec3 c){float l=c.x+.3963377774*c.y+.2158037573*c.z,m=c.x-.1055613458*c.y-.0638541728*c.z,s=c.x-.0894841775*c.y-1.291485548*c.z;l=l*l*l;m=m*m*m;s=s*s*s;',
+    ' vec3 v=vec3(4.0767416621*l-3.3077115913*m+.2309699292*s,-1.2684380046*l+2.6097574011*m-.3413193965*s,-.0041960863*l-.7034186147*m+1.707614701*s);',
+    ' v=clamp(v,0.,1.);return mix(v*12.92,1.055*pow(v,vec3(1./2.4))-.055,step(.0031308,v));}',
+    'float rr(vec2 p,vec2 h,float r){vec2 q=abs(p)-h+r;return length(max(q,0.))+min(max(q.x,q.y),0.)-r;}',
+    'float hash(float n){return fract(sin(n)*43758.5453);}',
+    'void main(){',
+    ' vec2 p=vec2(gl_FragCoord.x,S.y*D*K-gl_FragCoord.y)/(D*K);', // points
+    ' vec2 q=p-O;float r=length(q);float d=r-RAD;', // d>0 ahead of the front
+    ' float held=smoothstep(0.,6.,rr(p-HB.xy,HB.zw,HB.w));', // the button stays in front of the wave
+    ' float time=TIME;float turn=atan(q.y,q.x);',
+    ' float lobes=.5+.5*sin(2.*turn+time*1.4)*cos(turn-time*.7+1.2);',
+    ' float bandA=0.;',
+    ' if(GLOW>0.&&d<78.){if(d>=0.){float k=1.-d/78.;bandA=k*k*k*(k*(k*6.-15.)+10.);}else bandA=pow(1.-clamp(-d/(180.*mix(.6,1.3,lobes)),0.,1.),2.3);',
+    '  vec2 c=p-S*.5;float inset0=min(S.x*.5-abs(c.x),S.y*.5-abs(c.y));bandA*=GLOW*.6*mix(.6,1.,exp(-max(inset0,0.)/140.))*held;}',
+    ' vec2 c=p-S*.5;float inset=max(min(S.x*.5-abs(c.x),S.y*.5-abs(c.y)),0.);',
+    ' float rimA=0.,hairA=0.,shimmer=.5;float aroundA=atan(c.y/S.y,c.x/S.x);',
+    ' if(RIM>0.&&inset<14.*2.2*2.9){',
+    '  float edge=(abs(c.x)/S.x>abs(c.y)/S.y?(c.y+S.y*.5)+(c.x>0.?0.:2.*S.y+S.x):(c.x+S.x*.5)+(c.y>0.?S.y:S.y*2.+S.x));float P=2.*(S.x+S.y);',
+    '  float th=max(.35+.9*(.5+.5*sin(edge/P*7.*2.*PI+time*.9)),.04);',
+    '  float hk=inset/(14.*th);float hug=exp(-hk*hk);float reached=1.-smoothstep(-78.*.7,78.*.5,d);',
+    '  float kept=smoothstep(-205.8,205.8,r-CLR);shimmer=.5+.5*sin(time*3.4-edge/P*4.*PI);',
+    '  rimA=hug*reached*kept*RIM*mix(1.,.7+.3*shimmer,.6);',
+    '  float line=1.-smoothstep(HW*.5,HW*.5+.75,inset);float hk2=smoothstep(-205.8,205.8,r-HCLR);',
+    '  hairA=line*reached*hk2*RIM*.9*mix(.5,1.,smoothstep(.1,1.5,th))*mix(1.,.55+.45*shimmer,.6);}',
+    // specks of light in the wake: 89 particles riding behind the front
+    ' float dot=0.;if(FLY>0.&&d<0.&&d>-110.){float n=floor((turn+PI)/(2.*PI)*89.);float a0=(n+.5)/89.*2.*PI-PI;',
+    '  float back=8.+hash(n)*90.*min(FLY/1.2,1.);vec2 dp=O+vec2(cos(a0),sin(a0))*(RAD-back);',
+    '  float life=clamp(1.-FLY/3.93,0.,1.);dot=(1.-smoothstep(.9,1.9,length(p-dp)))*life*SPK*held;}',
+    ' float a=1.-(1.-bandA)*(1.-rimA);float total=1.-(1.-a)*(1.-hairA);total=max(total,dot);',
+    ' if(total<=.0005){gl_FragColor=vec4(0.);return;}',
+    ' float flow=.62+turn/(2.*PI)+time*.13+d*.0015;vec3 L=pal(flow);',
+    ' L=mix(L,AH,.5*exp(-pow(abs((d-30.)/50.),2.)));L=mix(L,BH,.5*exp(-pow(abs((d+84.)/72.),2.)));L.yz*=1.22;',
+    ' L=mix(L,vec3(.99,0.,0.),.7*exp(-pow(abs((d+8.)/26.),2.)));',
+    ' vec3 rl=pal(aroundA/(2.*PI)+time*(.12+.25*.6)+inset*.0012);rl.yz*=1.1;L=mix(L,rl,rimA/(rimA+bandA+1e-4));',
+    ' vec3 col=rgb(L);if(hairA>0.){vec3 hr=mix(rgb(rl),vec3(1.),.95*(.5+.5*shimmer));col=(col*a*(1.-hairA)+hr*hairA)/max(total,1e-4);}',
+    ' col=mix(col,vec3(.92,1.,.85),dot);',
+    ' gl_FragColor=vec4(col*total,total);}'
+  ].join('\n');
+
+  var wave = null, wgl = null, wu = null, blurL = null;
+  function ensureWave() {
+    if (wave) return !!wgl;
+    wave = document.createElement('canvas'); wave.className = 'wave'; wave.setAttribute('aria-hidden', 'true');
+    blurL = document.createElement('div'); blurL.className = 'waveblur'; blurL.setAttribute('aria-hidden', 'true');
+    wgl = wave.getContext('webgl', { premultipliedAlpha: true, antialias: false });
+    if (!wgl) return false;
+    wu = prog(wgl, WAVE_FS);
+    wgl.enable(wgl.BLEND); wgl.blendFunc(wgl.ONE, wgl.ONE_MINUS_SRC_ALPHA);
+    [['P0', 0], ['P1', 1], ['P2', 2], ['P3', 3], ['P4', 4], ['P5', 5], ['P6', 6]].forEach(function (x) { wgl.uniform3fv(wu(x[0]), PAL[x[1]]); });
+    wgl.uniform3fv(wu('AH'), AHEAD); wgl.uniform3fv(wu('BH'), BEHIND);
+    return true;
+  }
+
+  var stopWave = null;
+  function sweep(change) {
+    if (!ensureWave()) { change(); return false; }
+    // Where it starts: the pressed control's box (the whole button, droplet included), in viewport CSS px — sweepFrom(control,'center').
+    var b = btn.getBoundingClientRect(), Wd = innerWidth, Hd = innerHeight;
+    var k = Math.min(Math.max(Math.sqrt(Wd * Hd / (393 * 852)), .6), 2.2);   // lengths are in points that grow with the screen
+    var src = { x: b.left / k, y: b.top / k, w: b.width / k, h: b.height / k };
+    var ox = src.x + src.w / 2, oy = src.y + src.h / 2, vw = Wd / k, vh = Hd / k;
+    var startR = Math.min(src.w, src.h) / 2, reach = 0;
+    [[0, 0], [vw, 0], [0, vh], [vw, vh]].forEach(function (c) { reach = Math.max(reach, Math.hypot(c[0] - ox, c[1] - oy)); });
+    var crossed = reach + (W.swell + 60), clearStart = startR - W.rimSoftness, clearEnd = reach + W.rimSoftness + W.swell;
+    wave.width = Math.round(Wd * DPR); wave.height = Math.round(Hd * DPR);
+    wgl.viewport(0, 0, wave.width, wave.height);
+    wgl.uniform2f(wu('S'), vw, vh); wgl.uniform1f(wu('D'), DPR); wgl.uniform1f(wu('K'), k); wgl.uniform2f(wu('O'), ox, oy);
+    wgl.uniform4f(wu('HB'), ox, oy, src.w / 2, src.h / 2); wgl.uniform1f(wu('HW'), W.hairlineWidth / Math.sqrt(k));
+    document.body.appendChild(blurL); document.body.appendChild(wave);
+
+    // The old state stays in front of the new one, cut to what is still ahead of the front (the view transition's old picture).
+    var old = pay.cloneNode(true); old.removeAttribute('id'); old.classList.add('oldpay');
+    [].forEach.call(old.querySelectorAll('[id]'), function (e) { e.removeAttribute('id'); });
+    old.setAttribute('aria-hidden', 'true');
+    // Gather: for a quarter of a second the page is drawn a little toward the control (GATHER.pull 0.16 of the lean).
+    var pr = page.getBoundingClientRect();
+    page.style.transformOrigin = (b.left + b.width / 2 - pr.left) + 'px ' + (b.top + b.height / 2 - pr.top) + 'px';
+    window.__lab.sweep = { x: ox * k, y: oy * k, t0: performance.now() };
+    var T0 = performance.now(), launched = false, done = false, raf = 0;
+    function end() {
+      if (done) return; done = true; cancelAnimationFrame(raf);
+      wave.remove(); blurL.remove(); old.remove(); page.style.transform = '';
+      removeEventListener('wheel', end); removeEventListener('touchmove', end); removeEventListener('keydown', end);
+      stopWave = null; busy = false;
     }
-    requestAnimationFrame(frame);
+    stopWave = end;
+    function frame(now) {
+      var t = (now - T0) / 1000, since = t - W.anticipation;
+      var gathered = smooth(0, W.anticipation, t), x = Math.min(Math.max(since / W.travel, 0), 1), moved = EASE(x);
+      var settling = 1 - smooth(.2, .55, x);
+      var radius = since < 0 ? startR + W.inhale * (1 - gathered) : startR + (crossed + 100 - startR) * moved;
+      if (since >= 0 && !launched) {      // the ring leaves: the page turns behind it
+        launched = true; pay.appendChild(old); change();
+        addEventListener('wheel', end, { passive: true }); addEventListener('touchmove', end, { passive: true }); addEventListener('keydown', end);
+      }
+      // lean toward the control while it gathers, let go over 240 ms as the ring leaves
+      var lean = since < 0 ? gathered : 1 - smooth(0, .24, since);
+      page.style.transform = lean > 0.001 ? 'scale(' + (1 - .012 * lean) + ')' : '';
+      var glow = since < 0 ? 0 : smooth(0, .07, x) * settling;
+      var rim = W.rimStrength * smooth(0, .1, x) * (1 - smooth(.9, 1, t / W.duration));
+      var clr = clearStart + (clearEnd - clearStart) * RIM_EASE((since - W.linger) / W.rimFade);
+      var hclr = clearStart + (clearEnd - clearStart) * RIM_EASE((since - W.linger - W.hairlineLinger) / W.hairlineFade);
+      wgl.uniform1f(wu('RAD'), radius); wgl.uniform1f(wu('GLOW'), glow); wgl.uniform1f(wu('RIM'), rim);
+      wgl.uniform1f(wu('CLR'), clr); wgl.uniform1f(wu('HCLR'), hclr); wgl.uniform1f(wu('TIME'), t);
+      wgl.uniform1f(wu('FLY'), Math.max(since, 0)); wgl.uniform1f(wu('SPK'), smooth(0, W.anticipation * .35, t));
+      wgl.clearColor(0, 0, 0, 0); wgl.clear(wgl.COLOR_BUFFER_BIT); wgl.drawArrays(wgl.TRIANGLES, 0, 3);
+      // the old state ahead of the front: cover = smoothstep(-60, 60, d)
+      var rc = radius * k, cx = ox * k, cy = oy * k, prr = pay.getBoundingClientRect();
+      var m = 'radial-gradient(circle at ' + (cx - prr.left) + 'px ' + (cy - prr.top) + 'px, transparent ' + Math.max(0, rc - 60 * k) + 'px, #000 ' + (rc + 60 * k) + 'px)';
+      old.style.webkitMaskImage = m; old.style.maskImage = m;
+      // the progressive blur along the front (blur 10.8 pt, 54 ahead / 144 behind), on the page itself via backdrop-filter
+      var e = glow * 1, bm = 'radial-gradient(circle at ' + cx + 'px ' + cy + 'px, transparent ' + Math.max(0, rc - 144 * k) + 'px, rgba(0,0,0,' + e + ') ' + rc + 'px, transparent ' + (rc + 54 * k) + 'px)';
+      blurL.style.webkitMaskImage = bm; blurL.style.maskImage = bm;
+      if (radius > crossed && old.isConnected) old.remove();      // the front has left the screen: the transition ends
+      if (t >= W.duration) { end(); return; }
+      raf = requestAnimationFrame(frame);
+    }
+    raf = requestAnimationFrame(frame);
+    return true;
   }
 
   btn.addEventListener('click', function () {
-    if (busy) return;
-    if (paid) return;            // after paying, use "Back to the order"
+    if (busy || btn.dataset.state !== 'idle') return;
     busy = true;
-    setState('pending', 'Paying');
-    setTimeout(function () {     // the demo waits 600 ms for the "payment"
-      setState('success', 'Paid');
-      if (RM) { showPaid(); busy = false; return; }
-      runSweep(showPaid);
+    setState('pending', 'Paying', 'Paying');
+    setTimeout(function () {             // the demo's action: a 600 ms request
+      var land = function () { setState('success', 'Paid', 'Paid'); showPaid(); };
+      if (RM || !sweep(land)) { land(); busy = false; }
     }, 600);
   });
 
-  window.__lab = { svgFilterOK: svgFilterOK, state: function () { return btn.dataset.state; } };
+  window.__lab = {
+    state: function () { return btn.dataset.state; },
+    origin: function () { var b = btn.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; },
+    webgl: !!cgl
+  };
 })();
