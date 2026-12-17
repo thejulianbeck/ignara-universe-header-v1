@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ignara Universe · Card + Sweep lab</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0f1b14">
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600&display=swap">
+<link rel="stylesheet" href="../glass-lab-preset.css">
+<link rel="stylesheet" href="lab.css">
+</head>
+<body>
+<header class="top">
+  <span class="wmk" role="img" aria-label="IGNARA"></span>
+  <span class="tag">Card + Sweep · laboratorio</span>
+</header>
+
+<main>
+  <!-- 1) CARD: filas de color que pasan por detrás; el borde del vidrio las dobla -->
+  <section class="sec" id="card">
+    <p class="kicker">1 · Card</p>
+    <h1>El borde dobla lo que pasa por detrás</h1>
+    <p class="lede">Desliza la página o deja que las filas de color pasen solas: al llegar al borde del vidrio, el color se estira hacia el centro.</p>
+
+    <div class="stage" id="stage">
+      <div class="rows" id="rows" aria-hidden="true">
+        <div class="row" data-dur="40"></div>
+        <div class="row rev" data-dur="48"></div>
+      </div>
+      <div class="card glass" id="cardEl">
+        <span class="glass__noise" aria-hidden="true"></span>
+        <span class="glass__specular" aria-hidden="true"></span>
+        <div class="card__in">
+          <p class="card__t">Ignara <span aria-hidden="true">✦</span></p>
+          <p class="card__big">Libro I</p>
+          <p class="card__s">Cinco amigos, un carro, un rumor: un Libro que cura.</p>
+        </div>
+      </div>
+      <div class="spacer" aria-hidden="true"></div>
+    </div>
+
+    <div class="ctrls" role="group" aria-label="Ajustes de la tarjeta">
+      <label><input type="checkbox" id="bendOn" checked> Doblez en el borde</label>
+      <label><input type="checkbox" id="moveOn" checked> Filas en movimiento</label>
+      <label class="rng">Fuerza <input type="range" id="power" min="0" max="2" step="0.05" value="1"></label>
+    </div>
+    <p class="note" id="bendNote"></p>
+  </section>
+
+  <!-- contenido para que la tarjeta también se cruce con el scroll -->
+  <section class="sec filler">
+    <p class="kicker">Scroll</p>
+    <h2>Sigue bajando</h2>
+    <div class="stripes" aria-hidden="true"></div>
+    <p class="lede">Al hacer scroll, las franjas y los textos pasan por detrás de la tarjeta y su borde los dobla igual.</p>
+  </section>
+
+  <!-- 2) SWEEP -->
+  <section class="sec sweep" id="sweep">
+    <p class="kicker">2 · Sweep</p>
+    <h2>Una onda de color que cambia la página</h2>
+    <div class="pay" id="pay">
+      <div class="grid" aria-hidden="true" id="grid"></div>
+      <p class="amount" id="amount">$48.00</p>
+      <button class="abtn glass" id="payBtn" type="button" data-state="idle">
+        <span class="glass__noise" aria-hidden="true"></span>
+        <span class="glass__specular" aria-hidden="true"></span>
+        <span class="abtn__label" id="btnLabel">Pay now</span>
+        <span class="abtn__drop" aria-hidden="true">
+          <svg class="ic-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+          <svg class="ic-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3a9 9 0 1 0 9 9" /></svg>
+          <svg class="ic-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+        </span>
+      </button>
+      <p class="sub" id="sub">Two tickets, Friday at 20:00</p>
+    </div>
+    <p class="note">Botón de prueba, como en el demo de bilalgursen. Todavía no tiene función asignada.</p>
+  </section>
+</main>
+
+<footer class="foot">
+  <p>Laboratorio interno de Ignara Universe. El vidrio es nuestro material Lock (frosted glass).</p>
+  <p>Efectos inspirados en <a href="https://github.com/bilalgursen/liquid-glass">Liquid Glass</a> © 2026 Bilal Abdullah Gürşen, licencia MIT (<a href="LICENSE-liquid-glass-MIT.txt">licencia</a>). Réplica ligera, sin su librería.</p>
+</footer>
+
+<!-- Filtro SVG para el doblez: el mapa de desplazamiento se genera al cargar -->
+<svg class="defs" aria-hidden="true" width="0" height="0">
+  <filter id="bendF" filterUnits="userSpaceOnUse" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+    <feImage id="bendMap" result="map" preserveAspectRatio="none"/>
+    <feDisplacementMap in="SourceGraphic" in2="map" scale="1" xChannelSelector="R" yChannelSelector="G"/>
+  </filter>
+</svg>
+<canvas class="fx" id="fx" aria-hidden="true"></canvas>
+<script src="lab.js"></script>
+</body>
+</html>

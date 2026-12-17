@@ -1,0 +1,83 @@
+*{box-sizing:border-box}
+html{background:#0f1b14;color-scheme:dark}
+body{margin:0;font-family:"Inter Tight",system-ui,-apple-system,sans-serif;color:#f4ecd8;background:linear-gradient(180deg,#14281d,#0f1b14 40%,#14231a);-webkit-font-smoothing:antialiased;overflow-x:hidden}
+.wmk{display:block;width:92px;aspect-ratio:497/152;background:#fff4dc;-webkit-mask:url(ignara-wordmark.svg) center/contain no-repeat;mask:url(ignara-wordmark.svg) center/contain no-repeat}
+.top{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;padding:calc(env(safe-area-inset-top) + 14px) 20px 14px;background:linear-gradient(#0f1b14ee,#0f1b1400)}
+.tag{font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:#ffd58a}
+.sec{padding:40px 20px 56px;max-width:980px;margin:0 auto}
+.kicker{margin:0 0 8px;font-size:12px;letter-spacing:.22em;text-transform:uppercase;color:#ffd58a}
+h1,h2{margin:0 0 10px;font-weight:300;font-size:clamp(28px,6vw,48px);line-height:1.05;color:#fff8e8}
+.lede{margin:0 0 24px;max-width:36em;font-size:16px;line-height:1.45;color:#f4ecd8cc}
+.note{margin:14px 0 0;font-size:13px;color:#f4ecd899}
+
+/* Card stage */
+.stage{position:relative;border-radius:28px;overflow:hidden;background:radial-gradient(120% 90% at 70% 0%,#2b5a3c,#173323 60%,#0f2218);isolation:isolate}
+.rows{position:absolute;left:0;right:0;top:0;height:min(62svh,440px);display:flex;flex-direction:column;justify-content:center;gap:12px;overflow:hidden;
+  -webkit-mask:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent);mask:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent)}
+.row{display:flex;width:max-content;animation:mq var(--d,40s) linear infinite}
+.row.rev{animation-direction:reverse}
+.rows.paused .row{animation-play-state:paused}
+@keyframes mq{to{transform:translateX(-50%)}}
+.pill{flex:none;width:96px;height:48px;margin-right:12px;border-radius:999px}
+#card{padding-bottom:0}
+.stage{overflow:visible;background:none}
+.rows{border-radius:28px;background:radial-gradient(120% 90% at 70% 0%,#2b5a3c,#173323 60%,#0f2218)}
+.card{position:sticky;top:calc(50svh - 88px);margin:0 auto;width:min(78vw,300px);height:176px;border-radius:var(--glass-radius);z-index:2}
+.card__in{position:relative;z-index:3;height:100%;padding:20px;display:flex;flex-direction:column;justify-content:space-between;color:#fff8e8}
+.card__t{margin:0;font-size:13px;font-weight:600;letter-spacing:.04em}
+.card__big{margin:0;font-size:44px;font-weight:300;line-height:1;letter-spacing:-.03em}
+.card__s{margin:0;font-size:12px;line-height:1.35;color:#fff8e8cc}
+/* bent copies, only in the rim band */
+.bend{position:absolute;inset:0;border-radius:inherit;overflow:hidden;pointer-events:none;z-index:1;
+  -webkit-mask:var(--rim);mask:var(--rim)}
+.bend.edge{--rim:linear-gradient(#0000,#0000)}
+.bend__c{position:absolute;left:0;top:0;will-change:transform}
+.bend.filtered{filter:url(#bendF)}
+.bend.edge{filter:blur(2px)}
+.ctrls{display:flex;flex-wrap:wrap;gap:10px 18px;margin-top:16px;font-size:14px;align-items:center}
+.ctrls label{display:inline-flex;align-items:center;gap:8px;cursor:pointer}
+.ctrls input{accent-color:#ffd58a;width:18px;height:18px}
+.ctrls .rng input{width:140px}
+
+/* filler with stripes so scroll crosses the card too */
+.filler{min-height:90svh}
+.stripes{height:44svh;margin:20px 0;border-radius:24px;background:
+  repeating-linear-gradient(115deg,#e98a2b 0 38px,#f0b865 38px 76px,#3fc2b4 76px 114px,#2f6a52 114px 152px,#c4ff78 152px 190px)}
+
+/* Sweep */
+.sweep{min-height:100svh}
+.pay{position:relative;isolation:isolate;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;height:24rem;text-align:center;border-radius:28px;overflow:hidden;background:#101d15}
+.grid{position:absolute;left:50%;top:50%;z-index:-1;width:520px;height:280px;transform:translate(-50%,-50%);
+  background:linear-gradient(#ffffff1a 1px,transparent 1px) 0 0/40px 40px,linear-gradient(90deg,#ffffff1a 1px,transparent 1px) 0 0/40px 40px;
+  -webkit-mask:radial-gradient(ellipse at center,#000 30%,transparent 75%);mask:radial-gradient(ellipse at center,#000 30%,transparent 75%)}
+.amount{margin:0;display:flex;align-items:flex-end;height:40px;font-size:36px;font-weight:600;letter-spacing:-.02em;color:#fff;font-variant-numeric:tabular-nums}
+.sub{margin:0;height:40px;font-size:14px;color:#f4ecd8aa}
+.sub button{background:none;border:0;color:inherit;font:inherit;text-decoration:underline;text-underline-offset:4px;cursor:pointer}
+.abtn{position:relative;display:inline-flex;align-items:center;height:48px;padding:0 4px 0 24px;border-radius:999px!important;border:0;color:#1b1b1b;font:600 15px "Inter Tight",sans-serif;cursor:pointer;
+  -webkit-tap-highlight-color:transparent;transition:background-color .3s,color .3s,transform .2s}
+.abtn:active{transform:scale(.97)}
+.abtn[data-state=success]{background:#30d158!important;color:#0b1a10}
+.abtn__label,.abtn__drop{position:relative;z-index:3}
+.abtn__drop{display:grid;place-items:center;width:40px;height:40px;margin-left:14px;border-radius:50%;background:#ffffff26;transition:margin-left .45s cubic-bezier(.34,1.4,.64,1),background-color .3s}
+.abtn[data-state=idle] .abtn__drop{margin-left:14px}
+.abtn:not([data-state=idle]) .abtn__drop{margin-left:6px;background:#00000014}
+.abtn__drop svg{position:absolute;width:18px;height:18px;transition:opacity .25s,transform .35s}
+.ic-spin,.ic-check{opacity:0}
+.abtn[data-state=pending] .ic-arrow,.abtn[data-state=success] .ic-arrow{opacity:0;transform:scale(.4)}
+.abtn[data-state=pending] .ic-spin{opacity:1;animation:spin .8s linear infinite}
+.abtn[data-state=success] .ic-check{opacity:1}
+.abtn[data-state=success] .ic-check path{stroke-dasharray:24;animation:draw .54s ease-out both}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes draw{from{stroke-dashoffset:24}to{stroke-dashoffset:0}}
+
+.defs{position:absolute;width:0;height:0;overflow:hidden}
+.fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:60;display:none}
+.fx.on{display:block}
+.foot{padding:32px 20px calc(env(safe-area-inset-bottom) + 32px);font-size:13px;color:#f4ecd899;max-width:980px;margin:0 auto}
+.foot a{color:#ffd58a}
+@media (prefers-reduced-motion:reduce){.row{animation:none}.abtn__drop{transition:none}}
+
+.spacer{height:60svh}
+.stage{height:auto}
+
+.bendcv{position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:1;filter:blur(1.5px)}
