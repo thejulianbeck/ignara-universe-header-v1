@@ -1,0 +1,94 @@
+/* Riff a2877e36 (Nastaran Jamali) — frame "BG" 1114×1386, fondo blanco */
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background: #ffffff;
+  overflow: hidden;
+  -webkit-text-size-adjust: 100%;
+}
+.viewport {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #ffffff;
+  overflow: hidden;
+}
+.stage {
+  position: relative;
+  width: 1114px;
+  height: 1386px;
+  flex: none;
+  overflow: hidden;
+  background: #ffffff;
+  transform-origin: center center;
+}
+.column {
+  position: absolute;
+  left: 288px;
+  top: -490px;
+  width: 538px;
+  will-change: transform;
+}
+.item {
+  position: absolute;
+  left: 0;
+  width: 538px;
+  height: 767px;
+}
+.label {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 538px;
+  height: 12px;
+  overflow: visible;
+}
+.rule {
+  position: absolute;
+  top: 6px;
+  height: 0;
+  border-top: 3.0847px solid rgba(182, 182, 182, 0.30);
+  transform: translateY(-1.5423px);
+  box-sizing: border-box;
+}
+.mask {
+  position: absolute;
+  left: 0;
+  top: 47px;
+  width: 538px;
+  height: 720px;
+  border-radius: 430px;
+  overflow: hidden;
+  background: #888888;
+}
+.photo {
+  position: absolute;
+  left: -55px;
+  top: -42.5px;
+  width: 649px;
+  height: 805px;
+  will-change: transform;
+}
+.photo img {
+  position: absolute;
+  display: block;
+  max-width: none;
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+.titles {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1114px;
+  height: 1386px;
+  pointer-events: none;
+  overflow: visible;
+}
+.titles g.title {
+  mix-blend-mode: difference;
+}
